@@ -110,3 +110,19 @@ Micro-batch 2 is 3× more expensive.
 |---|---:|
 | GPipe | 33.3% |
 | 1F1B | 30.8% |
+
+QUESTIONS:
+
+a. vec_add.cu
+Q: What does blockIdx.x * blockDim.x + threadIdx.x compute?
+A: The global thread index. Thats basically which element of the array that CUDA thread should process. A block has multiple threads. This formula helps compute which exact block ka which thread needs to be accessed.
+
+Q: What did launch-vs-finish timing show?
+A: Kernel launch time was much smaller/variable compared to actual GPU execution, because the CPU launch is asynchronous (IT DOES NOT WAIT FOR GPU).
+
+Q: Why was the result still correct without cudaDeviceSynchronize() before the copy?
+A: The blocking cudaMemcpy from GPU → CPU waits for the kernel to finish before copying the result. The normal cudaMemcpy() from device to host is synchronous/blocking
+
+Q: When is synchronization really needed?
+A: When you want to accurately time the kernel or need the CPU to know the GPU work has finished before continuing.
+
