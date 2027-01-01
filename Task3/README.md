@@ -113,7 +113,7 @@ Micro-batch 2 is 3× more expensive.
 
 QUESTIONS:
 
-a. vec_add.cu
+### a. vec_add.cu
 Q: What does blockIdx.x * blockDim.x + threadIdx.x compute?
 A: The global thread index. Thats basically which element of the array that CUDA thread should process. A block has multiple threads. This formula helps compute which exact block ka which thread needs to be accessed.
 
@@ -126,8 +126,9 @@ A: The blocking cudaMemcpy from GPU → CPU waits for the kernel to finish befor
 Q: When is synchronization really needed?
 A: When you want to accurately time the kernel or need the CPU to know the GPU work has finished before continuing.
 
+---
 
-b. 1F1B communication
+### b. 1F1B communication
 Q: Why can two ranks doing blocking dist.send first hang?
 A: Both ranks can wait for the other rank to receive before either send completes. So, deadlock.
 
@@ -137,8 +138,9 @@ A: We changed the communication to non-blocking dist.isend / dist.irecv and used
 Q: Was isend alone enough?
 A: No. The separate activation/gradient groups were also needed to avoid the communication deadlock.
 
+---
 
-c. GPipe vs 1F1B memory
+### c. GPipe vs 1F1B memory
 Q: Rank 0 peak memory?
 A:
 - GPipe: 797.48 MB
@@ -151,8 +153,9 @@ A: 1F1B performs backward passes earlier, so activations don't need to be kept a
 Q: Where are the remaining bubbles in Perfetto?
 A: During periods where one GPU is waiting for the other stage's computation/communication to produce the next operation it needs.
 
+---
 
-d. Lyapunov score
+### d. Lyapunov score
 Q: Which term pushes towards feeding a stage about to go idle?
 A: (Qₛ - Qₛ') × d(o)
 
@@ -165,8 +168,9 @@ A: V = 0.04
 Q: What does larger V mean?
 A: Increasing V directly makes the memory term larger, which can cause a memory-heavy operation to lose even if it has a higher pipeline benefit.
 
+---
 
-e. Simulator
+### e. Simulator
 Q: Does idle fraction match (p - 1) / (m + p - 1) when costs are equal?
 A: Yes.
 For p=2, m=4:
@@ -181,8 +185,9 @@ A: The fixed bubble formula no longer matched. This is because it takes into con
 - 1F1B: 26 ms, idle = 30.8%
 So uneven operation costs created additional/uneven idle time, and 1F1B performed slightly better.
 
+---
 
-f. Dynamic scheduling
+### f. Dynamic scheduling
 Q: What information would a scheduler need at runtime to choose the next operation instead of using a fixed list?
 
 A: It would need things like:
