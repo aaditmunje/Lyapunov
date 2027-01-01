@@ -126,3 +126,75 @@ A: The blocking cudaMemcpy from GPU → CPU waits for the kernel to finish befor
 Q: When is synchronization really needed?
 A: When you want to accurately time the kernel or need the CPU to know the GPU work has finished before continuing.
 
+
+b. 1F1B communication
+Q: Why can two ranks doing blocking dist.send first hang?
+A: Both ranks can wait for the other rank to receive before either send completes. So, deadlock.
+
+Q: What fixed it?
+A: We changed the communication to non-blocking dist.isend / dist.irecv and used separate activation and gradient communication groups.
+
+Q: Was isend alone enough?
+A: No. The separate activation/gradient groups were also needed to avoid the communication deadlock.
+
+
+c. GPipe vs 1F1B memory
+Q: Rank 0 peak memory?
+A:
+- GPipe: 797.48 MB
+- 1F1B: 702.73 MB
+So 1F1B used about 94.75 MB less.
+
+Q: Why is 1F1B lower?
+A: 1F1B performs backward passes earlier, so activations don't need to be kept around for as long. GPipe on the other hand did all F then computed all the B after. So, this made its peak memory higher.
+
+Q: Where are the remaining bubbles in Perfetto?
+A: During periods where one GPU is waiting for the other stage's computation/communication to produce the next operation it needs.
+
+
+d. Lyapunov score
+Q: Which term pushes towards feeding a stage about to go idle?
+A: (Qₛ - Qₛ') × d(o)
+
+Q: Which term pushes towards saving memory?
+A: - V × extra_memory(o)
+
+Q: At what V did the two operations tie?
+A: V = 0.04
+
+Q: What does larger V mean?
+A: Increasing V directly makes the memory term larger, which can cause a memory-heavy operation to lose even if it has a higher pipeline benefit.
+
+
+e. Simulator
+Q: Does idle fraction match (p - 1) / (m + p - 1) when costs are equal?
+A: Yes.
+For p=2, m=4:
+
+(2-1)/(4+2-1) = 20%
+
+Simulator also gave 20%.
+
+Q: What changed when one micro-batch cost 3× more?
+A: The fixed bubble formula no longer matched. This is because it takes into consideration only fixed time steps.
+- GPipe: 27 ms, idle = 33.3%
+- 1F1B: 26 ms, idle = 30.8%
+So uneven operation costs created additional/uneven idle time, and 1F1B performed slightly better.
+
+
+f. Dynamic scheduling
+Q: What information would a scheduler need at runtime to choose the next operation instead of using a fixed list?
+
+A: It would need things like:
+- Which operations are ready
+- Current queue/workload at each stage
+- Estimated execution time
+- Memory cost of each operation
+- Which operation will feed the next stage
+- Which operations are waiting on dependencies/communication
+Then it can score the available operations and choose the best one dynamically.
+
+Basically, all the terms from the Lyapunov score formula would matter. The queue (Q_s, Q'_s), memory cost, time taken, number of op waiting etc.
+
+
+
